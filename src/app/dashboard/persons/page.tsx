@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Breadcrumb from "@/components/Breadcrumb";
 import { gql, useLazyQuery } from "@apollo/client";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -26,6 +26,7 @@ const initialStatePerson = {
     districtId: "040101",
     shortName: "",
     driverLicense: "",
+    economicActivityMain: 0,
 };
 
 const initialStatePersonFilterObj = {
@@ -69,27 +70,19 @@ function PersonPage() {
         [auth?.jwtToken]
     );
 
-    const getVariables = () => ({
-        subsidiaryId: Number(personFilterObj?.subsidiaryId),
-    });
-
     const [
         customersQuery,
-        {
-            loading: filteredCustomersLoading,
-            error: filteredCustomersError,
-            data: filteredCustomersData,
-        },
+        { error: filteredCustomersError, data: filteredCustomersData },
     ] = useLazyQuery(CUSTOMERS_QUERY, {
         context: authContext,
-        variables: getVariables(),
         fetchPolicy: "network-only",
-        // onCompleted: (data) => {},
         onError: (err) => console.error("Error in Clients:", err),
     });
 
-    const fetchCustomers = () => {
-        customersQuery();
+    const reloadCustomers = () => {
+        const subsidiaryId = Number(personFilterObj?.subsidiaryId);
+        if (!auth?.jwtToken || !(subsidiaryId > 0)) return;
+        return customersQuery({ variables: { subsidiaryId } });
     };
 
     useEffect(() => {
@@ -105,8 +98,9 @@ function PersonPage() {
     }, [auth?.user]);
 
     useEffect(() => {
-        if (auth?.jwtToken && Number(personFilterObj.subsidiaryId) > 0) {
-            fetchCustomers();
+        const subsidiaryId = Number(personFilterObj?.subsidiaryId);
+        if (auth?.jwtToken && subsidiaryId > 0) {
+            customersQuery({ variables: { subsidiaryId } });
         }
     }, [auth?.jwtToken, personFilterObj.subsidiaryId]);
 
@@ -115,7 +109,7 @@ function PersonPage() {
     const displayedCustomers = useMemo(() => {
         if (!selectedCustomer) return filteredCustomersData?.allCustomers;
         return filteredCustomersData?.allCustomers.filter(
-            (customer: any) => customer.id === selectedCustomer.id
+            (customer: any) => String(customer.id) === String(selectedCustomer.id)
         );
     }, [filteredCustomersData?.allCustomers, selectedCustomer]);
 
@@ -125,6 +119,12 @@ function PersonPage() {
                 <div className="grid grid-cols-12 gap-4">
                     <div className="col-span-1"></div>
                     <div className="col-span-10">
+                        {filteredCustomersError && (
+                            <p className="mt-2 text-sm text-red-600">
+                                No se pudo cargar la lista:{" "}
+                                {filteredCustomersError.message}
+                            </p>
+                        )}
                         <PersonFilter
                             filteredCustomers={
                                 filteredCustomersData?.allCustomers
@@ -156,8 +156,7 @@ function PersonPage() {
                 auth={auth}
                 jwtToken={auth?.jwtToken}
                 authContext={authContext}
-                CUSTOMERS_QUERY={CUSTOMERS_QUERY}
-                getVariables={getVariables}
+                reloadCustomers={reloadCustomers}
             />
         </div>
     );

@@ -440,8 +440,9 @@ export default function ViewInvoicePage({
     // el refresco automatico aparecen solos en cuanto la SUNAT responde.
     // Se acepta cualquiera de los dos enlaces (normal o *Low) para no dejar el
     // boton oculto si el backend devuelve solo uno de ellos.
-    const useDriveXml =
-        invoice?.operationStatus === "02" && Boolean(invoice?.driveFirmaId);
+    // Aceptados: siempre proxy Drive (resuelve por ID o por nombre).
+    // Evita fetch+blob y el aviso de Chrome "descarga no verificada".
+    const useDriveXml = invoice?.operationStatus === "02";
     const tieneXml =
         useDriveXml ||
         Boolean(invoice?.linkXml) ||
@@ -449,8 +450,7 @@ export default function ViewInvoicePage({
     const xmlUrl: string =
         invoice?.linkXml || invoice?.linkXmlLow || "";
 
-    const useDriveCdr =
-        invoice?.operationStatus === "02" && Boolean(invoice?.driveCdrId);
+    const useDriveCdr = invoice?.operationStatus === "02";
     const tieneCdr =
         useDriveCdr ||
         Boolean(invoice?.linkCdr) ||

@@ -1,14 +1,8 @@
-import { ChangeEvent, FormEvent, useState, useEffect } from "react";
+import { ChangeEvent, FormEvent, useEffect } from "react";
 import { toast } from "react-toastify";
 import Save from "@/components/icons/Save";
 import { Modal, ModalOptions } from "flowbite";
-import {
-    DocumentNode,
-    gql,
-    useLazyQuery,
-    useMutation,
-    useQuery,
-} from "@apollo/client";
+import { gql, useMutation, useQuery } from "@apollo/client";
 
 import { IDocumentType } from "@/app/types";
 
@@ -107,14 +101,15 @@ const UPDATE_PERSON = gql`
         $email: String!
         $address: String!
         $country: String!
-        $districtId: String!
+        $districtId: String
         $documentType: String!
         $documentNumber: String!
         $isEnabled: Boolean!
         $isSupplier: Boolean!
         $isClient: Boolean!
         $driverLicense: String
-        $economicActivityMain: Int!
+        $economicActivityMain: Int
+        $subsidiaryId: Int
     ) {
         updatePerson(
             id: $id
@@ -131,17 +126,24 @@ const UPDATE_PERSON = gql`
             isEnabled: $isEnabled
             isSupplier: $isSupplier
             isClient: $isClient
-            economicActivityMain: $economicActivityMain
             driverLicense: $driverLicense
+            economicActivityMain: $economicActivityMain
+            subsidiaryId: $subsidiaryId
         ) {
             message
             success
             person {
                 id
                 names
+                shortName
+                phone
+                email
                 address
                 documentNumber
                 documentType
+                isEnabled
+                isClient
+                isSupplier
             }
         }
     }
@@ -166,9 +168,8 @@ function PersonForm({
     setPerson,
     auth,
     jwtToken,
-    CUSTOMERS_QUERY,
     authContext,
-    getVariables,
+    reloadCustomers,
     initialStatePerson,
 }: any) {
     const getAuthContext = () => ({
@@ -272,63 +273,47 @@ function PersonForm({
                 autoClose: 2000,
                 type: "error",
             });
-        } else {
-            if (documentNumber.length === 11) {
-                address = data.sntPerson.person.sntAddress;
-            }
+            return;
+        }
 
-            setPerson({
-                ...person,
-                names: data.sntPerson.person.sntNames,
-                address: address,
-            });
-            toast(data.sntPerson.message, {
+        const sunatPerson = data?.sntPerson?.person;
+        if (!sunatPerson?.sntNames) {
+            toast(data?.sntPerson?.message || "No se encontraron datos.", {
                 hideProgressBar: true,
                 autoClose: 2000,
-                type: "success",
+                type: "warning",
             });
+            return;
         }
+
+        if (documentNumber.length === 11) {
+            address = sunatPerson.sntAddress || "";
+        }
+        const sunatDistrict = String(sunatPerson.sntDistrict || "");
+        setPerson({
+            ...person,
+            names: sunatPerson.sntNames || person.names,
+            address: address || person.address,
+            districtId: /^\d{6}$/.test(sunatDistrict)
+                ? sunatDistrict
+                : person.districtId,
+            shortName: person.shortName || sunatPerson.sntShortName || "",
+            phone: person.phone || sunatPerson.sntPhone || "",
+            email: person.email || sunatPerson.sntEmail || "",
+        });
+        toast(data.sntPerson.message, {
+            hideProgressBar: true,
+            autoClose: 2000,
+            type: data.sntPerson.success ? "success" : "info",
+        });
     };
 
-    function useCustomMutation(
-        mutation: DocumentNode,
-        refetchQuery: DocumentNode
-    ) {
-        return useMutation(mutation, {
-            context: authContext,
-            refetchQueries: () => [
-                {
-                    query: refetchQuery,
-                    context: authContext,
-                    variables: getVariables(),
-                },
-            ],
-            onError: (error) => {
-                // Check if we actually have data despite the error
-                if (error.graphQLErrors?.length === 0 && error.networkError) {
-                    console.log(
-                        "Received data despite error:",
-                        error.networkError
-                    );
-                    return; // Don't treat this as an error if we have valid data
-                }
-
-                console.error("Mutation Error:", {
-                    message: error.message,
-                    graphQLErrors: error.graphQLErrors,
-                    networkError: error.networkError,
-                    result: error.networkError,
-                });
-            },
-        });
-    }
-
-    //const [updatePerson] = useMutation(UPDATE_PERSON);
-    const [updatePerson] = useCustomMutation(UPDATE_PERSON, CUSTOMERS_QUERY);
-    const [createPerson] = useCustomMutation(
-        ADD_PERSON_MUTATION,
-        CUSTOMERS_QUERY
-    );
+    const [updatePerson] = useMutation(UPDATE_PERSON, {
+        context: authContext,
+    });
+    const [createPerson] = useMutation(ADD_PERSON_MUTATION, {
+        context: authContext,
+    });
 
     const {
         loading: documentTypesLoading,
@@ -341,7 +326,7 @@ function PersonForm({
 
     const handleSaveEmployee = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (person?.documentNumber.length === 0) {
+        if (!person?.documentNumber) {
             toast("Por favor ingrese un número (RUC, DNI, Etc).", {
                 hideProgressBar: true,
                 autoClose: 2000,
@@ -380,8 +365,19 @@ function PersonForm({
             });
             return;
         }
-        if (person?.names.length === 0) {
+        if (!person?.names?.trim()) {
             toast("Por favor ingrese una razón social o nombre completo.", {
+                hideProgressBar: true,
+                autoClose: 2000,
+                type: "warning",
+            });
+            return;
+        }
+        if (
+            person?.email?.trim() &&
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim())
+        ) {
+            toast("El formato del correo electrónico no es válido.", {
                 hideProgressBar: true,
                 autoClose: 2000,
                 type: "warning",
@@ -400,107 +396,98 @@ function PersonForm({
             });
             return;
         }
+        const subsidiaryId = Number(auth?.user?.subsidiaryId);
+        const sharedValues = {
+            names: person.names.trim(),
+            code: person.code || "",
+            shortName: person.shortName || "",
+            phone: person.phone || "",
+            email: (person.email || "").trim(),
+            address: person.address || "",
+            country: person.country || "PE",
+            districtId:
+                person.districtId && person.districtId !== "0"
+                    ? person.districtId
+                    : null,
+            documentType: person.documentType,
+            documentNumber: person.documentNumber,
+            isEnabled: person.isEnabled !== false,
+            isSupplier: true,
+            isClient: true,
+            driverLicense: person.driverLicense || "",
+            economicActivityMain: Number.isFinite(Number(person.economicActivityMain))
+                ? Number(person.economicActivityMain)
+                : 0,
+            subsidiaryId: subsidiaryId > 0 ? subsidiaryId : null,
+        };
+
         try {
             if (Number(person.id) !== 0) {
-                const values = {
-                    id: person.id,
-                    names: person.names,
-                    code: person.code || "",
-                    shortName: person.shortName || "",
-                    phone: person.phone || "",
-                    email: person.email || "",
-                    address: person.address || "",
-                    country: "PE",
-                    districtId: "150101",
-                    documentType: person.documentType,
-                    documentNumber: person.documentNumber,
-                    isEnabled: person.isEnabled,
-                    isSupplier: true,
-                    isClient: true,
-                    economicActivityMain: 0,
-                    driverLicense: person.driverLicense || "",
-                };
-
-                const { data, errors } = await updatePerson({
-                    variables: values,
+                const { data } = await updatePerson({
+                    variables: {
+                        id: person.id,
+                        ...sharedValues,
+                    },
                 });
 
-                if (data.updatePerson.success) {
-                    toast.success("Cliente actualizado correctamente");
-                    modalPerson.hide();
+                if (data?.updatePerson?.success) {
+                    toast.success(
+                        data.updatePerson.message ||
+                            "Cliente actualizado correctamente"
+                    );
+                    await reloadCustomers?.();
+                    modalPerson?.hide();
                 } else {
-                    toast.error(data.updatePerson.message);
+                    toast.error(
+                        data?.updatePerson?.message ||
+                            "No se pudo actualizar el cliente o proveedor."
+                    );
                 }
             } else {
-                const values = {
-                    names: person.names,
-                    code: person.code,
-                    shortName: person.shortName,
-                    phone: person.phone,
-                    email: person.email,
-                    address: person.address,
-                    country: person.country,
-                    districtId:
-                        person.districtId && person.districtId !== "0"
-                            ? person.districtId
-                            : "040601",
-                    documentType: person.documentType,
-                    documentNumber: person.documentNumber,
-                    isEnabled: person.isEnabled,
-                    isSupplier: true,
-                    isClient: true,
-                    economicActivityMain: 0,
-                    driverLicense: person.driverLicense,
-                    subsidiaryId: Number(auth?.user?.subsidiaryId),
-                };
-                try {
-                    console.log(values);
-                    const response = await createPerson({
-                        variables: values,
+                const response = await createPerson({
+                    variables: {
+                        ...sharedValues,
+                        districtId: sharedValues.districtId || "040601",
+                        economicActivityMain: 0,
+                    },
+                });
+                const result = response.data?.createPerson;
+                if (result?.success) {
+                    toast(result.message, {
+                        hideProgressBar: true,
+                        autoClose: 2000,
+                        type: "success",
                     });
-                    if (response.data?.createPerson) {
-                        toast(response.data.createPerson.message, {
-                            hideProgressBar: true,
-                            autoClose: 2000,
-                            type: "success",
+                    await reloadCustomers?.();
+                    if (person.onSaveSuccess && result.person) {
+                        const newPerson = result.person;
+                        setPerson({
+                            ...initialStatePerson,
+                            id: newPerson.id,
+                            names: newPerson.names,
+                            documentType: newPerson.documentType,
+                            documentNumber: newPerson.documentNumber,
                         });
-                        if (person.onSaveSuccess) {
-                            const newPerson = response.data.createPerson.person;
-                            setPerson({
-                                ...initialStatePerson,
-                                id: newPerson.id,
-                                names: newPerson.names,
-                                documentType: newPerson.documentType,
-                                documentNumber: newPerson.documentNumber,
-                            });
-                            person.onSaveSuccess();
-                        } else {
-                            setPerson(initialStatePerson);
-                            modalPerson.hide();
-                        }
-                    }
-                } catch (error: any) {
-                    if (error.networkError?.result?.data?.createPerson) {
-                        const data = error.networkError.result.data;
-                        toast(data.createPerson.message, {
-                            hideProgressBar: true,
-                            autoClose: 2000,
-                            type: "success",
-                        });
-                        setPerson(initialStatePerson);
-                        modalPerson.hide();
+                        person.onSaveSuccess();
                     } else {
-                        console.error("Mutation Error:", error);
-                        toast(error?.message || "Error processing request", {
-                            hideProgressBar: true,
-                            autoClose: 2000,
-                            type: "error",
-                        });
+                        setPerson(initialStatePerson);
+                        modalPerson?.hide();
                     }
+                } else {
+                    toast(result?.message || "No se pudo guardar la persona.", {
+                        hideProgressBar: true,
+                        autoClose: 3000,
+                        type: "error",
+                    });
                 }
             }
         } catch (error: any) {
-            toast.error(error.message);
+            const graphMessage =
+                error?.graphQLErrors?.[0]?.message ||
+                error?.networkError?.result?.errors?.[0]?.message;
+            toast.error(
+                graphMessage || error?.message || "No se pudo guardar la persona."
+            );
         }
     };
     useEffect(() => {
@@ -734,10 +721,11 @@ function PersonForm({
                                         >
                                             Email principal
                                         </label>
-                                        <input
-                                            type="email"
-                                            id="email"
-                                            name="email"
+                                            <input
+                                                type="text"
+                                                id="email"
+                                                name="email"
+                                                inputMode="email"
                                             value={person.email || ""}
                                             onChange={handleInputChange}
                                             autoComplete="off"

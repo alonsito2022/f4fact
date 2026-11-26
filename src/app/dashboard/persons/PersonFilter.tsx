@@ -11,9 +11,13 @@ function PersonFilter({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
 
-  const filteredResults = filteredCustomers?.filter((customer: any) =>
-    customer.names.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredResults = filteredCustomers?.filter((customer: any) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      customer.names?.toLowerCase().includes(term) ||
+      customer.documentNumber?.toLowerCase().includes(term)
+    );
+  });
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);

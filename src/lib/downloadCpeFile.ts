@@ -1,5 +1,10 @@
 import { toast } from "react-toastify";
 
+/**
+ * Descarga XML/CDR vía navegación nativa (sin fetch+blob).
+ * Chrome marca como "descarga no verificada" los archivos creados con
+ * URL.createObjectURL tras un fetch cross-origin.
+ */
 export function downloadCpeFile(
   url: string,
   filename: string,
@@ -20,42 +25,18 @@ export function downloadCpeFile(
       ? `${process.env.NEXT_PUBLIC_BASE_API}/operations/drive_file/${operationId}/${driveKind}/`
       : url.toString().replace("http:", "https:");
 
-  if (useTicketSummary || useDrive) {
-    console.log("[Drive] consultando archivo", {
-      operationId,
-      ticketSummaryId,
-      driveKind,
-      downloadUrl,
-    });
-    const link = document.createElement("a");
-    link.href = downloadUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    return;
-  }
+  console.log("[Drive/XML] descarga por navegación", {
+    operationId,
+    ticketSummaryId,
+    driveKind,
+    downloadUrl,
+  });
 
-  console.log("[XML/CDR] descarga por URL local", { downloadUrl });
-
-  fetch(downloadUrl)
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error("Error en la respuesta de la descarga");
-      }
-      return response.blob();
-    })
-    .then((blob) => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(link.href);
-    })
-    .catch((error) => {
-      console.error("Error al descargar el archivo:", error);
-      toast.error("No se pudo descargar el archivo");
-    });
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  // Sin fetch/blob ni target=_blank: el navegador recibe Content-Disposition
+  // attachment del proxy Django y descarga el archivo de forma verificable.
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }

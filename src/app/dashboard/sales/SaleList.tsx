@@ -492,15 +492,15 @@ function SaleList({
 
   const downloadXml = useCallback(
     (item: IOperation) => {
-      const useDriveXml =
-        item.operationStatus === "02" && Boolean(item.driveFirmaId);
       const xmlUrl =
         item.operationStatus === "02" ? item.linkXml : item.linkXmlLow;
+      // Siempre proxy Drive en aceptados: resuelve por ID o por nombre.
+      const useDrive = item.operationStatus === "02";
       handleDownload(
         xmlUrl,
         item?.fileNameXml,
-        useDriveXml ? "firma" : undefined,
-        useDriveXml ? item.id : undefined,
+        useDrive ? "firma" : undefined,
+        useDrive ? item.id : undefined,
       );
     },
     [handleDownload],
@@ -508,15 +508,14 @@ function SaleList({
 
   const downloadCdr = useCallback(
     (item: IOperation) => {
-      const useDriveCdr =
-        item.operationStatus === "02" && Boolean(item.driveCdrId);
       const cdrUrl =
         item.operationStatus === "02" ? item.linkCdr : item.linkCdrLow;
+      const useDrive = item.operationStatus === "02";
       handleDownload(
         cdrUrl,
         item?.fileNameCdr,
-        useDriveCdr ? "cdr" : undefined,
-        useDriveCdr ? item.id : undefined,
+        useDrive ? "cdr" : undefined,
+        useDrive ? item.id : undefined,
       );
     },
     [handleDownload],

@@ -10,6 +10,7 @@ import LoadingIcon from "@/components/icons/LoadingIcon";
 import { Modal } from "flowbite";
 import PdfPreviewModal from "../sales/PdfPreviewModal";
 import { gql, useMutation } from "@apollo/client";
+import { downloadCpeFile } from "@/lib/downloadCpeFile";
 
 const CANCEL_INVOICE = gql`
     mutation CancelInvoice($operationId: Int!, $lowDate: Date!) {
@@ -34,30 +35,13 @@ function GuideList({
     const [pdfModal, setPdfModal] = useState<Modal | null>(null);
     const [pdfUrl, setPdfUrl] = useState<string>("");
     const [pdfFileName, setPdfFileName] = useState<string>("");
-    const handleDownload = (url: string, filename: string) => {
-        if (!url || !filename) {
-            toast.error("URL o nombre de archivo no valido");
-            return;
-        }
-
-        fetch(url.toString().replace("http:", "https:"))
-            .then((response) => {
-                if (!response.ok) {
-                    throw new Error("Error en la respuesta de la descarga");
-                }
-                return response.blob();
-            })
-            .then((blob) => {
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(blob);
-                link.download = filename;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            })
-            .catch((error) =>
-                console.error("Error al descargar el archivo:", error)
-            );
+    const handleDownload = (
+        url: string,
+        filename: string,
+        driveKind?: "firma" | "cdr",
+        operationId?: number,
+    ) => {
+        downloadCpeFile(url, filename, driveKind, operationId);
     };
     const transformedSalesData = guidesData?.allGuides?.guides?.map(
         (item: IOperation) => ({
@@ -448,7 +432,9 @@ function GuideList({
                                                             e.preventDefault();
                                                             handleDownload(
                                                                 xmlUrl,
-                                                                item?.fileNameXml
+                                                                item?.fileNameXml,
+                                                                "firma",
+                                                                item.id,
                                                             );
                                                         }}
                                                         className="hover:underline"
@@ -491,7 +477,9 @@ function GuideList({
                                                             e.preventDefault();
                                                             handleDownload(
                                                                 cdrUrl,
-                                                                item?.fileNameCdr
+                                                                item?.fileNameCdr,
+                                                                "cdr",
+                                                                item.id,
                                                             );
                                                         }}
                                                         className="hover:underline"

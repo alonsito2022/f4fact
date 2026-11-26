@@ -13,11 +13,16 @@ const PERSON_QUERY = gql`
       phone
       email
       address
+      country
       driverLicense
       observation
       isEnabled
       isClient
       isSupplier
+      economicActivityMain
+      district {
+        id
+      }
     }
   }
 `;
@@ -40,14 +45,7 @@ function PersonList({
     (filteredCustomers?.length || 0) / recordsPerPage
   );
 
-  const [
-    personQuery,
-    {
-      loading: foundPersonLoading,
-      error: foundPersonError,
-      data: foundPersonData,
-    },
-  ] = useLazyQuery(PERSON_QUERY, {
+  const [personQuery] = useLazyQuery(PERSON_QUERY, {
     // onCompleted(data) {
     //   console.log("Data", data);
     // },
@@ -64,35 +62,43 @@ function PersonList({
           variables: { clientId: Number(clientId) },
           context: authContext,
         });
-        const personFound = data.clientById;
-        console.log("Persona encontrada:", personFound);
-        const updatedProduct = {
-          id: personFound?.id ?? 0,
-          code: personFound?.code ?? "", // Agrega esta línea para obtener el code del objeto personFound y asignarlo a la propiedad code del objeto updatedProduct
-          names: personFound?.names ?? "",
-          shortName: personFound?.shortName ?? "", // Agrega esta línea para obtener el shortName del objeto personFound y asignarlo a la propiedad shortName del objeto updatedProduct
-          documentType: personFound?.documentType ?? "",
-          documentNumber: personFound?.documentNumber ?? "",
-          address: personFound?.address ?? "",
-          email: personFound?.email ?? "",
-          phone: personFound?.phone ?? "",
-          driverLicense: personFound?.driverLicense ?? "", // Agrega esta línea para obtener el driverLicense del objeto personFound y asignarlo a la propiedad driverLicense del objeto updatedProduct
-          observation: personFound?.observation ?? "",
-          isEnabled: personFound?.isEnabled ?? false,
-          isClient: personFound?.isClient ?? false,
-          isSupplier: personFound?.isSupplier ?? false,
-        };
-        setPerson(updatedProduct);
-        modalPerson.show();
+        const personFound = data?.clientById;
+        if (!personFound) {
+          console.error("No se encontró la persona", clientId);
+          return;
+        }
+        const activity = Number(
+          String(personFound.economicActivityMain ?? 0).replace(/^A_/, "")
+        );
+        setPerson({
+          id: personFound.id ?? 0,
+          code: personFound.code ?? "",
+          names: personFound.names ?? "",
+          shortName: personFound.shortName ?? "",
+          documentType: String(personFound.documentType || "").replace(
+            "A_",
+            ""
+          ),
+          documentNumber: personFound.documentNumber ?? "",
+          address: personFound.address ?? "",
+          email: personFound.email ?? "",
+          phone: personFound.phone ?? "",
+          country: personFound.country || "PE",
+          districtId: personFound.district?.id || "",
+          driverLicense: personFound.driverLicense ?? "",
+          observation: personFound.observation ?? "",
+          isEnabled: personFound.isEnabled ?? true,
+          isClient: personFound.isClient ?? true,
+          isSupplier: personFound.isSupplier ?? true,
+          economicActivityMain: Number.isFinite(activity) ? activity : 0,
+        });
+        modalPerson?.show();
       } catch (error) {
         console.error("Error al obtener el cliente:", error);
       }
     },
     [personQuery, setPerson, modalPerson, authContext]
   );
-
-  if (foundPersonLoading) return <p>Loading...</p>;
-  if (foundPersonError) return <p>Error: {foundPersonError.message}</p>;
 
   return (
     <>
