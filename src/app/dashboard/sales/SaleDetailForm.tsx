@@ -103,18 +103,39 @@ function SaleDetailForm({
     const [productDetailQuery] = useLazyQuery(PRODUCT_DETAIL_QUERY);
     // Add ref for the close button
     const closeButtonRef = useRef<HTMLButtonElement>(null);
+    // La consulta del producto es async. Si una respuesta vieja pisa el
+    // detalle, temporaryId vuelve a 0 y "Aceptar" agrega otra línea.
+    const productDetailRequestRef = useRef(0);
+    // Se conserva mientras el modal sigue abierto, aunque una respuesta
+    // atrasada deje temporaryId en 0.
+    const editingTemporaryIdRef = useRef(0);
 
-    // Limpiar campos de anticipo cuando se desactive
     useEffect(() => {
-        if (!invoiceDetail.isAnticipation) {
-            // Limpiar los campos relacionados cuando se desactive el anticipo
-            setInvoiceDetail({
-                ...invoiceDetail,
+        const temporaryId = Number(invoiceDetail?.temporaryId) || 0;
+        if (temporaryId > 0) {
+            editingTemporaryIdRef.current = temporaryId;
+        }
+    }, [invoiceDetail?.temporaryId]);
+
+    // Limpiar campos de anticipo cuando se desactive, sin reemplazar el
+    // detalle por una copia vieja (eso borraba temporaryId al editar).
+    useEffect(() => {
+        if (invoiceDetail.isAnticipation) return;
+        setInvoiceDetail((prev: IOperationDetail) => {
+            if (!prev || prev.isAnticipation) return prev;
+            if (
+                !prev.relatedDocumentSerial &&
+                !prev.relatedDocumentCorrelative
+            ) {
+                return prev;
+            }
+            return {
+                ...prev,
                 relatedDocumentSerial: "",
                 relatedDocumentCorrelative: "",
-            });
-        }
-    }, [invoiceDetail.isAnticipation]);
+            };
+        });
+    }, [invoiceDetail.isAnticipation, setInvoiceDetail]);
 
     useEffect(() => {
         if (modalAddDetail == null) {
@@ -131,132 +152,143 @@ function SaleDetailForm({
     }, [modalAddDetail, setModalAddDetail]);
 
     useEffect(() => {
-        // Se ejecuta para productos nuevos O para detalles existentes que no tienen precios minoristas guardados
-        const isNewProduct =
-            Number(product.id) > 0 && Number(invoiceDetail.id) === 0;
-        const isExistingProductWithoutRetailPrices =
-            Number(product.id) > 0 &&
-            Number(invoiceDetail.id) > 0 &&
-            (!invoiceDetail.retailUnitPrice || !invoiceDetail.retailUnitValue);
+        // En una boleta o factura nueva el id de la línea es 0 hasta que se
+        // emite. La identidad real es temporaryId. Esta consulta no debe
+        // reconstruir la línea como si fuera un alta.
+        const requestId = ++productDetailRequestRef.current;
+        const productId = Number(product.id);
+        if (productId <= 0) return;
 
-        if (isNewProduct || isExistingProductWithoutRetailPrices) {
-            productDetailQuery({
-                context: getAuthContext(),
-                variables: { productId: Number(product.id) },
-                fetchPolicy: "network-only", // Siempre hace una nueva consulta ignorando el caché
-                onCompleted: (data) => {
-                    const productDetail = data.productDetailByProductId;
-                    if (productDetail) {
-                        let foundTypeAffectation =
-                            typeAffectationsData?.allTypeAffectations?.find(
-                                (ta: ITypeAffectation) =>
-                                    Number(ta.id) ===
-                                    Number(productDetail.typeAffectationId)
-                            );
+        let cancelled = false;
+        const productName = product.name;
+        const igvType = Number(invoice.igvType);
 
-                        let code =
-                            foundTypeAffectation !== null
-                                ? foundTypeAffectation?.code
-                                : "10";
-                        let igvPercentage =
-                            code === "10" ? Number(invoice.igvType) : 0;
-                        // Calculate priceWithoutIgv instead of modifying productDetail
-                        const calculatedPriceWithoutIgv =
-                            productDetail.priceWithIgv3 /
-                            (1 + igvPercentage * 0.01);
+        productDetailQuery({
+            context: getAuthContext(),
+            variables: { productId },
+            fetchPolicy: "network-only",
+            onCompleted: (data) => {
+                if (
+                    cancelled ||
+                    requestId !== productDetailRequestRef.current
+                ) {
+                    return;
+                }
+                const productDetail = data.productDetailByProductId;
+                if (!productDetail) return;
 
-                        let totalValue =
-                            calculatedPriceWithoutIgv *
-                                Number(invoiceDetail.quantity) -
-                            Number(invoiceDetail.totalDiscount);
+                const foundTypeAffectation =
+                    typeAffectationsData?.allTypeAffectations?.find(
+                        (ta: ITypeAffectation) =>
+                            Number(ta.id) ===
+                            Number(productDetail.typeAffectationId)
+                    );
+                const code =
+                    foundTypeAffectation != null
+                        ? foundTypeAffectation?.code
+                        : "10";
+                const igvPercentage = code === "10" ? igvType : 0;
+                const calculatedPriceWithoutIgv =
+                    productDetail.priceWithIgv3 / (1 + igvPercentage * 0.01);
 
-                        let totalIgv = totalValue * igvPercentage * 0.01;
-                        let totalAmount = totalValue + totalIgv;
-                        // Si es un producto nuevo, actualizar todo
-                        // Si es un producto existente, solo agregar los campos faltantes
-                        const isNewProduct = Number(invoiceDetail.id) === 0;
+                setInvoiceDetail((prev: any) => {
+                    const isEditingLine =
+                        Number(prev?.temporaryId) > 0 || Number(prev?.id) > 0;
+                    const sameProduct = Number(prev?.productId) === productId;
 
-                        const updateData = isNewProduct
-                            ? {
-                                  ...invoiceDetail,
-                                  activeType:
-                                      String(productDetail.activeType).replace(
-                                          "A_",
-                                          ""
-                                      ) || "NA",
-                                  productTariffId: Number(
-                                      productDetail.productTariffId3
-                                  ),
-                                  productId: Number(product.id),
-                                  productName: product.name,
-                                  unitValue: Number(
-                                      calculatedPriceWithoutIgv
-                                  ).toFixed(6),
-                                  unitPrice: Number(
-                                      productDetail.priceWithIgv3
-                                  ).toFixed(6),
-                                  // Guardar precios minoristas originales
-                                  retailUnitValue: Number(
-                                      calculatedPriceWithoutIgv
-                                  ).toFixed(6),
-                                  retailUnitPrice: Number(
-                                      productDetail.priceWithIgv3
-                                  ).toFixed(6),
-                                  igvPercentage:
-                                      Number(igvPercentage).toFixed(2),
-                                  totalValue: Number(totalValue).toFixed(2),
-                                  totalIgv: Number(totalIgv).toFixed(2),
-                                  totalAmount: Number(totalAmount).toFixed(2),
-                                  stock: Number(productDetail.stock),
-                                  typeAffectationId: Number(
-                                      productDetail.typeAffectationId
-                                  ),
-                                  wholesaleQuantityThreshold: Number(
-                                      productDetail.wholesaleQuantityThreshold
-                                  ),
-                                  wholesalePriceWithIgv: Number(
-                                      productDetail.wholesalePriceWithIgv
-                                  ),
-                                  maximumFactor: Number(
-                                      productDetail.maximumFactor
-                                  ),
-                              }
-                            : {
-                                  // Para productos existentes, solo agregar los campos faltantes
-                                  ...invoiceDetail,
-                                  retailUnitValue: Number(
-                                      calculatedPriceWithoutIgv
-                                  ).toFixed(6),
-                                  retailUnitPrice: Number(
-                                      productDetail.priceWithIgv3
-                                  ).toFixed(6),
-                                  wholesaleQuantityThreshold: Number(
-                                      productDetail.wholesaleQuantityThreshold
-                                  ),
-                                  wholesalePriceWithIgv: Number(
-                                      productDetail.wholesalePriceWithIgv
-                                  ),
-                                  maximumFactor: Number(
-                                      productDetail.maximumFactor
-                                  ),
-                                  stock: Number(productDetail.stock),
-                              };
-
-                        setInvoiceDetail(updateData);
+                    if (isEditingLine && sameProduct) {
+                        return {
+                            ...prev,
+                            stock: Number(productDetail.stock),
+                            retailUnitValue:
+                                prev.retailUnitValue ||
+                                Number(calculatedPriceWithoutIgv).toFixed(6),
+                            retailUnitPrice:
+                                prev.retailUnitPrice ||
+                                Number(productDetail.priceWithIgv3).toFixed(6),
+                            wholesaleQuantityThreshold: Number(
+                                productDetail.wholesaleQuantityThreshold
+                            ),
+                            wholesalePriceWithIgv: Number(
+                                productDetail.wholesalePriceWithIgv
+                            ),
+                            maximumFactor: Number(productDetail.maximumFactor),
+                            activeType:
+                                prev.activeType ||
+                                String(productDetail.activeType).replace(
+                                    "A_",
+                                    ""
+                                ) ||
+                                "NA",
+                        };
                     }
-                },
 
-                onError: (err) => {
-                    console.error("Error in products:", err);
-                    toast("Error fetching product details.", {
-                        hideProgressBar: true,
-                        autoClose: 2000,
-                        type: "error",
-                    });
-                },
-            });
-        }
-    }, [invoiceDetail.id, product.id]);
+                    const quantity = Number(prev?.quantity) || 0;
+                    const totalDiscount = Number(prev?.totalDiscount) || 0;
+                    const totalValue =
+                        calculatedPriceWithoutIgv * quantity - totalDiscount;
+                    const totalIgv = totalValue * igvPercentage * 0.01;
+                    const totalAmount = totalValue + totalIgv;
+
+                    return {
+                        ...prev,
+                        temporaryId: prev?.temporaryId ?? 0,
+                        activeType:
+                            String(productDetail.activeType).replace(
+                                "A_",
+                                ""
+                            ) || "NA",
+                        productTariffId: Number(productDetail.productTariffId3),
+                        productId,
+                        productName,
+                        unitValue: Number(calculatedPriceWithoutIgv).toFixed(6),
+                        unitPrice: Number(productDetail.priceWithIgv3).toFixed(
+                            6
+                        ),
+                        retailUnitValue: Number(
+                            calculatedPriceWithoutIgv
+                        ).toFixed(6),
+                        retailUnitPrice: Number(
+                            productDetail.priceWithIgv3
+                        ).toFixed(6),
+                        igvPercentage: Number(igvPercentage).toFixed(2),
+                        totalValue: Number(totalValue).toFixed(2),
+                        totalIgv: Number(totalIgv).toFixed(2),
+                        totalAmount: Number(totalAmount).toFixed(2),
+                        stock: Number(productDetail.stock),
+                        typeAffectationId: Number(
+                            productDetail.typeAffectationId
+                        ),
+                        wholesaleQuantityThreshold: Number(
+                            productDetail.wholesaleQuantityThreshold
+                        ),
+                        wholesalePriceWithIgv: Number(
+                            productDetail.wholesalePriceWithIgv
+                        ),
+                        maximumFactor: Number(productDetail.maximumFactor),
+                    };
+                });
+            },
+            onError: (err) => {
+                if (
+                    cancelled ||
+                    requestId !== productDetailRequestRef.current
+                ) {
+                    return;
+                }
+                console.error("Error in products:", err);
+                toast("Error fetching product details.", {
+                    hideProgressBar: true,
+                    autoClose: 2000,
+                    type: "error",
+                });
+            },
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [product.id, invoiceDetail?.temporaryId, invoiceDetail?.id]);
 
     // Add this new helper function
     const calculateBasedOnIgv = (
@@ -694,6 +726,8 @@ function SaleDetailForm({
             document.activeElement.blur();
         }
 
+        editingTemporaryIdRef.current = 0;
+        productDetailRequestRef.current += 1;
         setInvoiceDetail(initialStateSaleDetail);
         setProduct(initialStateProduct);
         modalAddDetail.hide();
@@ -801,40 +835,50 @@ function SaleDetailForm({
                 },
             });
         }
-        if (Number(invoiceDetail?.temporaryId) > 0) {
-            // Combina la eliminación y la edición en una sola operación
-            const newSaleDetail = {
-                ...invoiceDetail,
-                temporaryId: invoiceDetail.temporaryId,
-            };
+        const formTemporaryId = Number(invoiceDetail?.temporaryId) || 0;
+        const latchedId = editingTemporaryIdRef.current;
+        const latchedStillThisLine =
+            formTemporaryId === 0 &&
+            latchedId > 0 &&
+            (invoice.operationdetailSet ?? []).some(
+                (detail: IOperationDetail) =>
+                    Number(detail.temporaryId) === latchedId &&
+                    Number(detail.productId) ===
+                        Number(invoiceDetail?.productId) &&
+                    Number(invoiceDetail?.productId) > 0
+            );
+        const temporaryId =
+            formTemporaryId > 0
+                ? formTemporaryId
+                : latchedStillThisLine
+                  ? latchedId
+                  : 0;
 
-            setInvoice((prevSale: IOperation) => ({
-                ...prevSale,
-                operationdetailSet: prevSale?.operationdetailSet?.map(
-                    (detail: IOperationDetail) =>
-                        detail.temporaryId === newSaleDetail.temporaryId
-                            ? newSaleDetail
-                            : detail
-                ),
-            }));
-        } else {
-            // Get the next temporaryId from the parent component
+        setInvoice((prevSale: IOperation) => {
+            if (temporaryId > 0) {
+                return {
+                    ...prevSale,
+                    operationdetailSet: prevSale?.operationdetailSet?.map(
+                        (detail: IOperationDetail) =>
+                            Number(detail.temporaryId) === temporaryId
+                                ? { ...invoiceDetail, temporaryId }
+                                : detail
+                    ),
+                };
+            }
+
             const nextTemporaryId =
-                invoice.nextTemporaryId ||
-                invoice.operationdetailSet.length + 1;
-            let newSaleDetail = {
-                ...invoiceDetail,
-                temporaryId: nextTemporaryId,
-            };
-            setInvoice((previnvoice: IOperation) => ({
-                ...previnvoice,
+                Number(prevSale.nextTemporaryId) ||
+                (prevSale.operationdetailSet?.length ?? 0) + 1;
+            return {
+                ...prevSale,
                 operationdetailSet: [
-                    ...previnvoice.operationdetailSet!,
-                    newSaleDetail,
+                    ...(prevSale.operationdetailSet ?? []),
+                    { ...invoiceDetail, temporaryId: nextTemporaryId },
                 ],
                 nextTemporaryId: nextTemporaryId + 1,
-            }));
-        }
+            };
+        });
 
         // Use the new close function
         handleCloseModal();

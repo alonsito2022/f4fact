@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState, ChangeEvent, MouseEvent } from "react";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import Search from "@/components/icons/Search";
 import Lock from "@/components/icons/Lock";
 import { gql, useLazyQuery } from "@apollo/client";
@@ -9,6 +10,13 @@ import { useSession } from "next-auth/react";
 import { IOperation, IUser } from "@/app/types";
 import { toast } from "react-toastify";
 const today = new Date().toISOString().split("T")[0];
+
+/** RUC de /cpe/20455935173. Solo 11 dígitos se escriben en el emisor. */
+const rucFromRoute = (doc: string | string[] | undefined) => {
+    const value = Array.isArray(doc) ? doc[0] : doc ?? "";
+    return /^\d{11}$/.test(value) ? value : "";
+};
+
 const initialStateFilterObj = {
     doc: "",
     documentType: "01",
@@ -72,7 +80,19 @@ const SALE_QUERY = gql`
     }
 `;
 function Cpe() {
-    const [filterObj, setFilterObj] = useState(initialStateFilterObj);
+    const params = useParams();
+    const docFromUrl = rucFromRoute(params?.doc);
+    const [filterObj, setFilterObj] = useState({
+        ...initialStateFilterObj,
+        doc: docFromUrl,
+    });
+
+    useEffect(() => {
+        if (!docFromUrl) return;
+        setFilterObj((prev) =>
+            prev.doc === docFromUrl ? prev : { ...prev, doc: docFromUrl }
+        );
+    }, [docFromUrl]);
     const [showForm, setShowForm] = useState(true);
     const [transformedSaleData, setTransformedSaleData] =
         useState<IOperation | null>(null);

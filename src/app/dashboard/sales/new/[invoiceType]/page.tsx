@@ -691,38 +691,44 @@ const productsHint =
         return;
       }
 
-      // Crear un detalle de venta con el producto encontrado
-      const newSaleDetail: IOperationDetail = {
-        id: 0,
-        productId: Number(foundProduct.id),
-        productName: foundProduct.name,
-        description: "",
-        quantity: 1,
-        unitValue: productDetail.priceWithoutIgv3 || 0,
-        unitPrice: productDetail.priceWithIgv3 || 0,
-        igvPercentage: sale.igvType || 18,
-        discountPercentage: 0,
-        totalDiscount: 0,
-        totalValue: productDetail.priceWithoutIgv3 || 0,
-        totalIgv:
-          ((productDetail.priceWithoutIgv3 || 0) * (sale.igvType || 18)) / 100,
-        totalAmount: productDetail.priceWithIgv3 || 0,
-        totalPerception: 0,
-        totalToPay: productDetail.priceWithIgv3 || 0,
-        typeAffectationId: productDetail.typeAffectationId || 1,
-        productTariffId: Number(productDetail.productTariffId3) || 0,
-        temporaryId: sale.nextTemporaryId || 1,
-      };
-
-      // Agregar el detalle a la venta
-      setSale((prevSale) => ({
-        ...prevSale,
-        operationdetailSet: [
-          ...(prevSale.operationdetailSet || []),
-          newSaleDetail,
-        ],
-        nextTemporaryId: (prevSale.nextTemporaryId || 1) + 1,
-      }));
+      // El id se toma de la venta ya actualizada. Si se lee antes, dos
+      // lecturas seguidas (código de barras) reutilizan el mismo temporaryId
+      // y al editar una línea se pisa la otra o aparece una de más.
+      setSale((prevSale) => {
+        const nextTemporaryId =
+          Number(prevSale.nextTemporaryId) ||
+          (prevSale.operationdetailSet?.length ?? 0) + 1;
+        const igvPercentage = prevSale.igvType || 18;
+        const newSaleDetail: IOperationDetail = {
+          id: 0,
+          productId: Number(foundProduct.id),
+          productName: foundProduct.name,
+          description: "",
+          quantity: 1,
+          unitValue: productDetail.priceWithoutIgv3 || 0,
+          unitPrice: productDetail.priceWithIgv3 || 0,
+          igvPercentage,
+          discountPercentage: 0,
+          totalDiscount: 0,
+          totalValue: productDetail.priceWithoutIgv3 || 0,
+          totalIgv:
+            ((productDetail.priceWithoutIgv3 || 0) * igvPercentage) / 100,
+          totalAmount: productDetail.priceWithIgv3 || 0,
+          totalPerception: 0,
+          totalToPay: productDetail.priceWithIgv3 || 0,
+          typeAffectationId: productDetail.typeAffectationId || 1,
+          productTariffId: Number(productDetail.productTariffId3) || 0,
+          temporaryId: nextTemporaryId,
+        };
+        return {
+          ...prevSale,
+          operationdetailSet: [
+            ...(prevSale.operationdetailSet || []),
+            newSaleDetail,
+          ],
+          nextTemporaryId: nextTemporaryId + 1,
+        };
+      });
 
       toast.success(`Producto agregado: ${foundProduct.name}`);
       setBarcodeInput("");
@@ -1715,6 +1721,8 @@ const productsHint =
                                     (p: IProduct) =>
                                       String(p.id) === String(option.id),
                                   );
+                                // Alta nueva: no reutilizar la línea que se estaba editando.
+                                setSaleDetail(initialStateSaleDetail);
                                 setProduct({
                                   ...product,
                                   id: Number(option.id),
