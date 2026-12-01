@@ -997,18 +997,18 @@ const productsHint =
     const minAllowedDate = new Date(currentDate);
     minAllowedDate.setDate(currentDate.getDate() - maxDaysBack);
 
-    if (emitDate < minAllowedDate) {
-      const documentType = sale.documentType === "01" ? "facturas" : "boletas";
-      toast(
-        `No se permite crear ${documentType} con más de ${maxDaysBack} días de antigüedad`,
-        {
-          hideProgressBar: true,
-          autoClose: 2000,
-          type: "warning",
-        },
-      );
-      return false;
-    }
+    // if (emitDate < minAllowedDate) {
+    //   const documentType = sale.documentType === "01" ? "facturas" : "boletas";
+    //   toast(
+    //     `No se permite crear ${documentType} con más de ${maxDaysBack} días de antigüedad`,
+    //     {
+    //       hideProgressBar: true,
+    //       autoClose: 2000,
+    //       type: "warning",
+    //     },
+    //   );
+    //   return false;
+    // }
     if (emitDate > currentDate) {
       toast("La fecha de emisión no puede ser una fecha futura.", {
         hideProgressBar: true,
