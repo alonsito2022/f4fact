@@ -804,8 +804,41 @@ function SaleDetailForm({
             });
             return;
         }
+        if (invoiceDetail?.isAnticipation) {
+            const serial = String(invoiceDetail.relatedDocumentSerial || "")
+                .trim()
+                .toUpperCase();
+            const number = String(
+                invoiceDetail.relatedDocumentCorrelative || ""
+            ).trim();
+            if (!/^[A-Z0-9]{4}$/.test(serial)) {
+                toast(
+                    "Ingrese la serie de 4 caracteres de la factura de anticipo.",
+                    {
+                        hideProgressBar: true,
+                        autoClose: 2500,
+                        type: "warning",
+                    }
+                );
+                return;
+            }
+            if (!/^\d{1,8}$/.test(number) || Number(number) <= 0) {
+                toast(
+                    "Ingrese el número del comprobante de anticipo.",
+                    {
+                        hideProgressBar: true,
+                        autoClose: 2500,
+                        type: "warning",
+                    }
+                );
+                return;
+            }
+            invoiceDetail.relatedDocumentSerial = serial;
+            invoiceDetail.relatedDocumentCorrelative = number;
+        }
         if (
             auth?.user?.companyWithStock &&
+            !invoiceDetail?.isAnticipation &&
             Number(invoiceDetail?.quantity) > Number(invoiceDetail?.stock)
         ) {
             toast.warning(
@@ -813,7 +846,7 @@ function SaleDetailForm({
             );
             return;
         }
-        if (shouldUpdateTariff) {
+        if (shouldUpdateTariff && !invoiceDetail?.isAnticipation) {
             const variables = {
                 id: Number(invoiceDetail.productTariffId),
                 priceWithIgv: Number(invoiceDetail.unitPrice),

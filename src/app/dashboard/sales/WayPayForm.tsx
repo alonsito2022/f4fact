@@ -291,6 +291,48 @@ function WayPayForm({
             });
             return;
         }
+        const saleDetails = invoice.operationdetailSet || [];
+        const anticipationDetails = saleDetails.filter(
+            (detail: any) => detail.isAnticipation,
+        );
+        if (anticipationDetails.length > 0) {
+            const productDetails = saleDetails.filter(
+                (detail: any) => !detail.isAnticipation,
+            );
+            if (productDetails.length === 0) {
+                toast(
+                    "La deducción de anticipo se agrega junto con los productos de la factura.",
+                    {
+                        hideProgressBar: true,
+                        autoClose: 2500,
+                        type: "error",
+                    },
+                );
+                return;
+            }
+            const invalidAnticipation = anticipationDetails.some(
+                (detail: any) => {
+                    const serial = String(
+                        detail.relatedDocumentSerial || "",
+                    ).trim();
+                    const number = Number(
+                        detail.relatedDocumentCorrelative || 0,
+                    );
+                    return !/^[A-Za-z0-9]{4}$/.test(serial) || number <= 0;
+                },
+            );
+            if (invalidAnticipation) {
+                toast(
+                    "Cada deducción de anticipo necesita la serie y el número del comprobante de anticipo.",
+                    {
+                        hideProgressBar: true,
+                        autoClose: 2500,
+                        type: "error",
+                    },
+                );
+                return;
+            }
+        }
         // Validate that there is at least one payment method
         if (!invoice.cashflowSet || invoice.cashflowSet.length === 0) {
             toast("Debe agregar al menos un medio de pago", {

@@ -265,20 +265,30 @@ function SaleDetailList({
                                 <td className="px-3 py-0 text-gray-700 dark:text-gray-300">
                                     {item.code} {item.productName}{" "}
                                     {item.description}
+                                    {item.isAnticipation
+                                        ? ` ANTICIPO DETALLE: ${item.relatedDocumentSerial}-${item.relatedDocumentCorrelative}`
+                                        : ""}
                                 </td>
                                 <td className="px-3 py-0 text-gray-700 dark:text-gray-300 text-center">
                                     {item.quantity}
                                 </td>
                                 <td className="px-3 py-0 text-gray-700 dark:text-gray-300 text-center">
-                                    {item.unitValue}
-                                </td>
-                                <td className="px-3 py-0 text-gray-700 dark:text-gray-300 text-center">
-                                    {Number(item.totalValue).toFixed(2)}
+                                    {(
+                                        (item.isAnticipation ? -1 : 1) *
+                                        Number(item.unitValue)
+                                    ).toFixed(2)}
                                 </td>
                                 <td className="px-3 py-0 text-gray-700 dark:text-gray-300 text-center">
                                     {(
-                                        Number(item.totalValue) +
-                                        Number(item.totalIgv)
+                                        (item.isAnticipation ? -1 : 1) *
+                                        Number(item.totalValue)
+                                    ).toFixed(2)}
+                                </td>
+                                <td className="px-3 py-0 text-gray-700 dark:text-gray-300 text-center">
+                                    {(
+                                        (item.isAnticipation ? -1 : 1) *
+                                        (Number(item.totalValue) +
+                                            Number(item.totalIgv))
                                     ).toFixed(2)}
                                 </td>
                                 <td className="px-3 py-0">

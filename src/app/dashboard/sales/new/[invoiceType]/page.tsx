@@ -610,6 +610,17 @@ function NewSalePage() {
       }
     } else if (name === "igvType") {
       setSale({ ...sale, [name]: Number(value) });
+    } else if (name === "operationType") {
+      setSale((prev) => ({
+        ...prev,
+        operationType: value,
+        operationdetailSet:
+          value === "0502"
+            ? prev.operationdetailSet
+            : (prev.operationdetailSet || []).filter(
+                (detail) => !detail.isAnticipation,
+              ),
+      }));
     } else {
       setSale({ ...sale, [name]: value });
     }
@@ -848,6 +859,7 @@ const productsHint =
     }
     // Operation type specific validations
     switch (sale.operationType) {
+      case "0502": // Venta interna con anticipo: mismas reglas que la venta interna
       case "0101": // Venta interna
         if (sale.hasDetraction) {
           toast("Para venta interna no se permite Detracción.", {
@@ -1303,8 +1315,8 @@ const productsHint =
                                     ?.filter((o: IOperationType) =>
                                       [
                                         "0101", // Venta interna
+                                        "0502", // Venta interna - anticipo
                                         // "0200", // Exportación
-                                        "0502", // Anticipos
                                         // "0401", // Ventas no domiciliados
                                         "1001", // Operación Sujeta a Detracción
                                         // "1002", // Operación Sujeta a Detracción- Recursos Hidrobiológicos
@@ -1316,7 +1328,9 @@ const productsHint =
                                     .map((o: IOperationType, k: number) => (
                                       <option key={k} value={o.code}>
                                         {`[${o.code}] `}
-                                        {o.name}
+                                        {o.code === "0502"
+                                          ? "VENTA INTERNA - ANTICIPO"
+                                          : o.name}
                                       </option>
                                     ))}
                                 </select>
