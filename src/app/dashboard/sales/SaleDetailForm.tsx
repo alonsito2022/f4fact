@@ -155,26 +155,31 @@ function SaleDetailForm({
         // En una boleta o factura nueva el id de la línea es 0 hasta que se
         // emite. La identidad real es temporaryId. Esta consulta no debe
         // reconstruir la línea como si fuera un alta.
-        const requestId = ++productDetailRequestRef.current;
         const productId = Number(product.id);
         if (productId <= 0) return;
 
-        let cancelled = false;
+        const requestId = ++productDetailRequestRef.current;
         const productName = product.name;
         const igvType = Number(invoice.igvType);
+        let cancelled = false;
 
+        // Se procesa la respuesta por promesa (y no con onCompleted) para que
+        // cada selección del producto vuelva a cargar su tarifa y su tipo de
+        // IGV. Al elegir dos veces el mismo producto, el id no cambia y
+        // onCompleted podía no dispararse de nuevo.
         productDetailQuery({
             context: getAuthContext(),
             variables: { productId },
             fetchPolicy: "network-only",
-            onCompleted: (data) => {
+        })
+            .then(({ data }) => {
                 if (
                     cancelled ||
                     requestId !== productDetailRequestRef.current
                 ) {
                     return;
                 }
-                const productDetail = data.productDetailByProductId;
+                const productDetail = data?.productDetailByProductId;
                 if (!productDetail) return;
 
                 const foundTypeAffectation =
@@ -268,8 +273,8 @@ function SaleDetailForm({
                         maximumFactor: Number(productDetail.maximumFactor),
                     };
                 });
-            },
-            onError: (err) => {
+            })
+            .catch((err) => {
                 if (
                     cancelled ||
                     requestId !== productDetailRequestRef.current
@@ -282,13 +287,12 @@ function SaleDetailForm({
                     autoClose: 2000,
                     type: "error",
                 });
-            },
-        });
+            });
 
         return () => {
             cancelled = true;
         };
-    }, [product.id, invoiceDetail?.temporaryId, invoiceDetail?.id]);
+    }, [product, invoiceDetail?.temporaryId, invoiceDetail?.id]);
 
     // Add this new helper function
     const calculateBasedOnIgv = (

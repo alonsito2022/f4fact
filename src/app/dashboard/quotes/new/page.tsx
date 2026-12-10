@@ -376,6 +376,8 @@ const initialStateSaleDetail = {
 
     unitValue: "",
     unitPrice: "",
+    retailUnitValue: "", // Precio minorista original sin IGV
+    retailUnitPrice: "", // Precio minorista original con IGV
     igvPercentage: "",
     discountPercentage: "",
     totalDiscount: "",
@@ -390,6 +392,10 @@ const initialStateSaleDetail = {
     stock: 0,
 
     temporaryId: 0,
+    isAnticipation: false,
+    relatedDocumentSerial: "",
+    relatedDocumentCorrelative: "",
+    activeType: "NA",
 
     wholesalePriceWithIgv: 0,
     wholesaleQuantityThreshold: 0,
@@ -935,10 +941,13 @@ function NewQuotePage() {
                                             type="button"
                                             className="px-5 py-2 bg-blue-600 dark:bg-cyan-600 text-white rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 flex items-center gap-2"
                                             onClick={(e) => {
-                                                modalAddDetail.show();
                                                 setSaleDetail(
                                                     initialStateSaleDetail
                                                 );
+                                                setProduct(
+                                                    initialStateProduct
+                                                );
+                                                modalAddDetail.show();
                                             }}
                                         >
                                             <Add /> AGREGAR ITEM

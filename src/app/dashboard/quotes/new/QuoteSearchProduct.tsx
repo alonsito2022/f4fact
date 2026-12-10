@@ -37,6 +37,10 @@ function QuoteSearchProduct({
                 });
                 if (option) {
                     const selectedId = option.getAttribute("data-key");
+                    // Cada búsqueda abre una línea nueva: se limpia el detalle
+                    // para que no herede el temporaryId de una línea que se
+                    // estaba editando (eso impedía cargar tarifa y tipo IGV).
+                    setSaleDetail(initialStateSaleDetail);
                     setProduct({
                         ...product,
                         id: Number(selectedId),
