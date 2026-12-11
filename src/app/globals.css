@@ -278,7 +278,7 @@ input[type="number"] {
 /* Solo se animan transform/opacity para que la GPU haga el trabajo.   */
 /* ------------------------------------------------------------------ */
 .floating-gift {
-    animation-name: giftFloat;
+    animation-name: giftRain;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
     animation-fill-mode: both;
@@ -287,29 +287,30 @@ input[type="number"] {
     transform: translate3d(0, 0, 0);
 }
 
-@keyframes giftFloat {
+/* Lluvia de regalos: de arriba hacia abajo. */
+@keyframes giftRain {
     0% {
-        transform: translate3d(0, 0, 0) rotate(var(--gift-rot-start, 0deg));
+        transform: translate3d(0, -12vh, 0) rotate(var(--gift-rot-start, 0deg));
         opacity: 0;
     }
     8% {
-        opacity: var(--gift-opacity, 0.35);
+        opacity: var(--gift-opacity, 0.6);
     }
     50% {
         transform: translate3d(
                 var(--gift-drift, 0px),
-                -55vh,
+                55vh,
                 0
             )
             rotate(var(--gift-rot-mid, 0deg));
     }
-    88% {
-        opacity: var(--gift-opacity, 0.35);
+    90% {
+        opacity: var(--gift-opacity, 0.6);
     }
     100% {
         transform: translate3d(
-                calc(var(--gift-drift, 0px) * -1),
-                -115vh,
+                calc(var(--gift-drift, 0px) * -0.6),
+                118vh,
                 0
             )
             rotate(var(--gift-rot-end, 0deg));
@@ -317,11 +318,18 @@ input[type="number"] {
     }
 }
 
-/* Accesibilidad: si el usuario pidió reducir el movimiento, no mostrarlos. */
+/*
+ * Accesibilidad: si el usuario pidió reducir el movimiento, no ocultamos la
+ * decoración (por eso "no salía" en algunos equipos con esa opción activa);
+ * la mostramos quieta y repartida por la pantalla.
+ */
 @media (prefers-reduced-motion: reduce) {
     .floating-gift {
-        display: none;
         animation: none;
+        top: var(--gift-top, 50%);
+        transform: none;
+        opacity: var(--gift-opacity, 0.6);
+        will-change: auto;
     }
 }
 

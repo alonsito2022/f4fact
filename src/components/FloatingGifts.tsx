@@ -43,6 +43,7 @@ const KINDS: GiftKind[] = [
 
 type Particle = {
     left: number;
+    top: number;
     size: number;
     duration: number;
     delay: number;
@@ -76,9 +77,10 @@ function buildParticles(count: number): Particle[] {
 
     return Array.from({ length: count }, () => ({
         left: 2 + random() * 96,
+        top: 6 + random() * 82,
         size: 20 + random() * 22,
-        duration: 18 + random() * 16,
-        delay: -random() * 34,
+        duration: 10 + random() * 12,
+        delay: -random() * 22,
         drift: (random() * 2 - 1) * 100,
         rotationStart: (random() * 2 - 1) * 18,
         rotationMid: (random() * 2 - 1) * 18,
@@ -282,6 +284,7 @@ export default function FloatingGifts({
                     height: `${particle.size}px`,
                     animationDuration: `${particle.duration}s`,
                     animationDelay: `${particle.delay}s`,
+                    "--gift-top": `${particle.top}%`,
                     "--gift-drift": `${particle.drift}px`,
                     "--gift-rot-start": `${particle.rotationStart}deg`,
                     "--gift-rot-mid": `${particle.rotationMid}deg`,
@@ -293,7 +296,7 @@ export default function FloatingGifts({
                     <span
                         key={index}
                         style={style}
-                        className="floating-gift absolute -bottom-16 block"
+                        className="floating-gift absolute -top-16 block"
                     >
                         <ParticleIcon particle={particle} />
                     </span>
