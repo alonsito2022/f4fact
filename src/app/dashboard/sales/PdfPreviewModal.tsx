@@ -1,5 +1,8 @@
+"use client";
+
 import { Modal, ModalOptions } from "flowbite";
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 function buildProxyUrl(url: string, fileName?: string, download = false) {
     if (!url) return "";
@@ -12,6 +15,7 @@ function buildProxyUrl(url: string, fileName?: string, download = false) {
 function PdfPreviewModal({ pdfModal, setPdfModal, pdfUrl, setPdfUrl, pdfFileName, setPdfFileName }: any) {
     const modalRef = useRef<Modal | null>(null);
     const printFrameRef = useRef<HTMLIFrameElement>(null);
+    const [mounted, setMounted] = useState(false);
     const [previewUrl, setPreviewUrl] = useState<string>("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string>("");
@@ -43,8 +47,15 @@ function PdfPreviewModal({ pdfModal, setPdfModal, pdfUrl, setPdfUrl, pdfFileName
     };
 
     useEffect(() => {
-        initModal();
+        setMounted(true);
     }, []);
+
+    useEffect(() => {
+        if (mounted) {
+            initModal();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mounted]);
 
     useEffect(() => {
         if (!pdfUrl) {
@@ -60,6 +71,7 @@ function PdfPreviewModal({ pdfModal, setPdfModal, pdfUrl, setPdfUrl, pdfFileName
         setLoading(true);
         setError("");
         setPreviewUrl(buildProxyUrl(pdfUrl, pdfFileName));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pdfUrl, pdfFileName]);
 
     const handleClose = () => {
@@ -114,12 +126,12 @@ function PdfPreviewModal({ pdfModal, setPdfModal, pdfUrl, setPdfUrl, pdfFileName
 
     const openInNewTabUrl = previewUrl || (pdfUrl ? buildProxyUrl(pdfUrl, pdfFileName) : "");
 
-    return (
+    const modalContent = (
         <div
             id="pdf-preview-modal"
             tabIndex={-1}
             aria-hidden="true"
-            className="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full"
+            className="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-[70] justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full"
         >
             <div className="relative p-4 w-full max-w-4xl max-h-full">
                 <div className="relative bg-white rounded-lg shadow dark:bg-gray-700">
@@ -233,6 +245,10 @@ function PdfPreviewModal({ pdfModal, setPdfModal, pdfUrl, setPdfUrl, pdfFileName
             />
         </div>
     );
+
+    if (!mounted) return null;
+
+    return createPortal(modalContent, document.body);
 }
 
 export default PdfPreviewModal;
