@@ -6,6 +6,7 @@ import { gql, useLazyQuery } from "@apollo/client";
 import WhatsAppModal from "./WhatsAppModal";
 import { Modal } from "flowbite";
 import { useAuth } from "@/components/providers/AuthProvider";
+import FloatingGifts from "@/components/FloatingGifts";
 import { useSearchParams } from "next/navigation";
 const limaDate = new Date(
     new Date().toLocaleString("en-US", { timeZone: "America/Lima" })
@@ -241,8 +242,11 @@ function SalePage() {
     }
 
     return (
-        <div className="min-h-screen bg-white dark:bg-gray-800">
-            <div className="container mx-auto px-3 pb-16 sm:px-4 lg:px-6">
+        <div className="relative min-h-screen bg-white dark:bg-gray-800">
+            <div className="container relative z-10 mx-auto px-3 pb-16 sm:px-4 lg:px-6">
+                {/* Decoración: no captura eventos (pointer-events-none) y usa
+                    animaciones CSS sobre transform/opacity, muy económicas. */}
+                <FloatingGifts />
                 <div className="grid grid-cols-12 gap-4">
                     <div className="col-span-12">
                         <SaleFilter

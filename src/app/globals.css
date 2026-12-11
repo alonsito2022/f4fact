@@ -272,3 +272,55 @@ input[type="number"] {
 .slide-in-from-top-4 {
     animation: slideInFromTop 0.3s ease-out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Regalos flotantes decorativos (página de Comprobantes)              */
+/* Solo se animan transform/opacity para que la GPU haga el trabajo.   */
+/* ------------------------------------------------------------------ */
+.floating-gift {
+    animation-name: giftFloat;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-fill-mode: both;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translate3d(0, 0, 0);
+}
+
+@keyframes giftFloat {
+    0% {
+        transform: translate3d(0, 0, 0) rotate(var(--gift-rot-start, 0deg));
+        opacity: 0;
+    }
+    8% {
+        opacity: var(--gift-opacity, 0.35);
+    }
+    50% {
+        transform: translate3d(
+                var(--gift-drift, 0px),
+                -55vh,
+                0
+            )
+            rotate(var(--gift-rot-mid, 0deg));
+    }
+    88% {
+        opacity: var(--gift-opacity, 0.35);
+    }
+    100% {
+        transform: translate3d(
+                calc(var(--gift-drift, 0px) * -1),
+                -115vh,
+                0
+            )
+            rotate(var(--gift-rot-end, 0deg));
+        opacity: 0;
+    }
+}
+
+/* Accesibilidad: si el usuario pidió reducir el movimiento, no mostrarlos. */
+@media (prefers-reduced-motion: reduce) {
+    .floating-gift {
+        display: none;
+        animation: none;
+    }
+}
