@@ -122,25 +122,35 @@ function SaleDetailList({
         // Si hay descuento global con IGV conocido (modo "+IGV" o porcentaje) y
         // todos los ítems son gravados, el IGV se obtiene por diferencia desde
         // el total con IGV (precio cobrado menos descuento con IGV), para que el
-        // total cuadre al céntimo con lo cobrado. Con descuento neto o anticipo
-        // se mantiene la tasa directa; en mezcla de tipos de afectación se
-        // mantiene la proporción.
+        // total cuadre al céntimo con lo cobrado. Con descuento neto se mantiene
+        // la tasa directa; en mezcla de tipos de afectación se mantiene la
+        // proporción.
+        //
+        // La deducción de anticipo también aporta su propia base e IGV
+        // (anticipationIgv). Hay que restar ambos, no recalcular el IGV con la
+        // proporción de la base restante: al restar bases ya redondeadas por
+        // línea, la proporción pierde un céntimo (ej. 2.00 - 1.00 daba 0.99 en
+        // lugar de 1.00). El backend vuelve a sumar base + IGV del anticipo
+        // para obtener el bruto que espera SUNAT, por lo que ambos deben ir
+        // netos y cuadrar con las líneas.
         const hasOnlyTaxed =
             totalUnaffected === 0 && totalExonerated === 0 && totalTaxed > 0;
         const igvRate = (Number(invoice?.igvType) || 0) * 0.01;
+        const hasAnticipation = totalAnticipation > 0 || anticipationIgv > 0;
+        const anticipationGross = safeNumber(totalAnticipation + anticipationIgv);
         let newTotalIgv: number;
-        if (
-            hasOnlyTaxed &&
-            discountGlobal > 0 &&
-            discountGlobalWithIgv > 0 &&
-            totalAnticipation === 0
-        ) {
+        if (hasOnlyTaxed && discountGlobal > 0 && discountGlobalWithIgv > 0) {
             const totalWithIgv = safeNumber(
-                oldTotalTaxed + totalIgv - discountGlobalWithIgv
+                oldTotalTaxed +
+                    totalIgv -
+                    discountGlobalWithIgv -
+                    (hasAnticipation ? anticipationGross : 0)
             );
             newTotalIgv = safeNumber(totalWithIgv - newTotalTaxed);
         } else if (hasOnlyTaxed && discountGlobal > 0) {
             newTotalIgv = safeNumber(newTotalTaxed * igvRate);
+        } else if (hasAnticipation) {
+            newTotalIgv = safeNumber(totalIgv - anticipationIgv);
         } else {
             newTotalIgv = safeNumber(
                 oldTotalTaxed > 0
