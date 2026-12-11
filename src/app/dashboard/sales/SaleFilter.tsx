@@ -895,7 +895,7 @@ function SaleFilter({
                 setModalBulkPdf={setModalBulkPdf}
                 filterObj={filterObj}
                 auth={auth}
-                totalSales={filteredSalesData?.allSales?.totalNumberOfSales || 0}
+                subsidiaries={subsidiaries}
             />
         </>
     );
