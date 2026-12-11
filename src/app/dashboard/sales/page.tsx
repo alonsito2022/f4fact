@@ -244,7 +244,10 @@ function SalePage() {
 
     return (
         <div className="relative min-h-screen bg-white dark:bg-gray-800">
-            <div className="container relative z-10 mx-auto px-3 pb-16 sm:px-4 lg:px-6">
+            {/* Sin z-index aquí: un z-10 crea un contexto de apilamiento que
+                deja los modales de Flowbite (z-50) por debajo de su backdrop
+                (z-40, montado en <body>), oscureciendo y bloqueando la pantalla. */}
+            <div className="container relative mx-auto px-3 pb-16 sm:px-4 lg:px-6">
                 {/* Decoración: no captura eventos (pointer-events-none) y usa
                     animaciones CSS sobre transform/opacity, muy económicas. */}
                 <FloatingGifts />
