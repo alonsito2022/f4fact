@@ -1,16 +1,20 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { useChristmas } from "@/components/context/ChristmasContext";
 
 /**
- * Lluvia decorativa de regalos ("Floating Gifts").
+ * Decoración navideña flotante ("Floating Gifts").
  *
  * - No interactiva: el contenedor lleva `pointer-events-none`, así que nunca
  *   bloquea botones, inputs ni el scroll de la página.
  * - Económica: anima únicamente `transform` y `opacity` (compuestas por la GPU),
  *   con un número pequeño de elementos y sin JavaScript por frame.
+ * - Se puede desactivar globalmente desde el sidebar (solo admin).
  * - Se desactiva con `prefers-reduced-motion`.
  */
+
+type GiftKind = "gift" | "candy" | "ornament" | "snowflake" | "star";
 
 type GiftPalette = {
     box: string;
@@ -18,15 +22,23 @@ type GiftPalette = {
     ribbon: string;
 };
 
-const PALETTES: GiftPalette[] = [
-    { box: "#f43f5e", lid: "#e11d48", ribbon: "#fde047" },
-    { box: "#3b82f6", lid: "#2563eb", ribbon: "#fbbf24" },
-    { box: "#22c55e", lid: "#16a34a", ribbon: "#f472b6" },
-    { box: "#a855f7", lid: "#7c3aed", ribbon: "#fbbf24" },
-    { box: "#f97316", lid: "#ea580c", ribbon: "#fef3c7" },
-    { box: "#ec4899", lid: "#db2777", ribbon: "#67e8f9" },
-    { box: "#14b8a6", lid: "#0d9488", ribbon: "#fde047" },
-    { box: "#6366f1", lid: "#4f46e5", ribbon: "#fda4af" },
+const GIFT_PALETTES: GiftPalette[] = [
+    { box: "#dc2626", lid: "#b91c1c", ribbon: "#facc15" }, // rojo con dorado
+    { box: "#16a34a", lid: "#15803d", ribbon: "#facc15" }, // verde con dorado
+    { box: "#dc2626", lid: "#b91c1c", ribbon: "#f8fafc" }, // rojo con blanco
+    { box: "#0f766e", lid: "#115e59", ribbon: "#fca5a5" }, // verde azulado
+];
+
+const ORNAMENT_COLORS = ["#dc2626", "#16a34a", "#f59e0b", "#e11d48", "#0ea5e9"];
+
+const KINDS: GiftKind[] = [
+    "gift",
+    "gift",
+    "candy",
+    "ornament",
+    "ornament",
+    "snowflake",
+    "star",
 ];
 
 type Particle = {
@@ -39,7 +51,9 @@ type Particle = {
     rotationMid: number;
     rotationEnd: number;
     opacity: number;
+    kind: GiftKind;
     palette: GiftPalette;
+    color: string;
 };
 
 /**
@@ -62,15 +76,20 @@ function buildParticles(count: number): Particle[] {
 
     return Array.from({ length: count }, () => ({
         left: 2 + random() * 96,
-        size: 16 + random() * 20,
-        duration: 20 + random() * 18,
-        delay: -random() * 36,
-        drift: (random() * 2 - 1) * 70,
-        rotationStart: (random() * 2 - 1) * 16,
-        rotationMid: (random() * 2 - 1) * 16,
-        rotationEnd: (random() * 2 - 1) * 22,
-        opacity: 0.24 + random() * 0.28,
-        palette: PALETTES[Math.floor(random() * PALETTES.length)],
+        size: 20 + random() * 22,
+        duration: 18 + random() * 16,
+        delay: -random() * 34,
+        drift: (random() * 2 - 1) * 100,
+        rotationStart: (random() * 2 - 1) * 18,
+        rotationMid: (random() * 2 - 1) * 18,
+        rotationEnd: (random() * 2 - 1) * 26,
+        // Más visibles que antes (0.5–0.9) pero sin tapar el contenido.
+        opacity: 0.5 + random() * 0.4,
+        kind: KINDS[Math.floor(random() * KINDS.length)],
+        palette: GIFT_PALETTES[Math.floor(random() * GIFT_PALETTES.length)],
+        color: ORNAMENT_COLORS[
+            Math.floor(random() * ORNAMENT_COLORS.length)
+        ],
     }));
 }
 
@@ -83,49 +102,35 @@ function GiftIcon({ palette }: { palette: GiftPalette }) {
             focusable="false"
         >
             {/* Caja */}
-            <rect
-                x="12"
-                y="30"
-                width="40"
-                height="26"
-                rx="4"
-                fill={palette.box}
-            />
+            <rect x="12" y="30" width="40" height="26" rx="4" fill={palette.box} />
             {/* Tapa */}
-            <rect
-                x="9"
-                y="21"
-                width="46"
-                height="11"
-                rx="3"
-                fill={palette.lid}
-            />
+            <rect x="9" y="21" width="46" height="11" rx="3" fill={palette.lid} />
             {/* Listón vertical */}
-            <rect
-                x="29"
-                y="21"
-                width="6"
-                height="35"
-                fill={palette.ribbon}
-            />
+            <rect x="29" y="21" width="6" height="35" fill={palette.ribbon} />
             {/* Listón horizontal */}
-            <rect
-                x="9"
-                y="25"
-                width="46"
-                height="3.5"
-                fill={palette.ribbon}
-            />
+            <rect x="9" y="25" width="46" height="3.5" fill={palette.ribbon} />
             {/* Moño */}
-            <path
-                d="M32 21c-3-8-12-11-16-8s0 9 16 8Z"
-                fill={palette.ribbon}
-            />
-            <path
-                d="M32 21c3-8 12-11 16-8s0 9-16 8Z"
-                fill={palette.ribbon}
-            />
+            <path d="M32 21c-3-8-12-11-16-8s0 9 16 8Z" fill={palette.ribbon} />
+            <path d="M32 21c3-8 12-11 16-8s0 9-16 8Z" fill={palette.ribbon} />
             <circle cx="32" cy="20.5" r="3" fill={palette.lid} />
+            {/* Acebo */}
+            <ellipse
+                cx="22"
+                cy="13"
+                rx="5"
+                ry="2.6"
+                transform="rotate(-30 22 13)"
+                fill="#16a34a"
+            />
+            <ellipse
+                cx="42"
+                cy="13"
+                rx="5"
+                ry="2.6"
+                transform="rotate(30 42 13)"
+                fill="#16a34a"
+            />
+            <circle cx="32" cy="12" r="2.2" fill="#dc2626" />
             {/* Brillo sutil */}
             <rect
                 x="15"
@@ -134,23 +139,136 @@ function GiftIcon({ palette }: { palette: GiftPalette }) {
                 height="16"
                 rx="2.5"
                 fill="#ffffff"
-                opacity="0.18"
+                opacity="0.2"
             />
         </svg>
     );
 }
 
+function CandyCaneIcon() {
+    return (
+        <svg
+            viewBox="0 0 64 64"
+            className="h-full w-full"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <path
+                d="M38 8c-10 0-17 8-17 18v24a8 8 0 0016 0"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="11"
+                strokeLinecap="round"
+            />
+            <path
+                d="M38 8c-10 0-17 8-17 18v24a8 8 0 0016 0"
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth="11"
+                strokeLinecap="round"
+                strokeDasharray="6 8"
+            />
+            <path
+                d="M38 8c-10 0-17 8-17 18v24a8 8 0 0016 0"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="2"
+                strokeLinecap="round"
+                opacity="0.5"
+            />
+        </svg>
+    );
+}
+
+function OrnamentIcon({ color }: { color: string }) {
+    return (
+        <svg
+            viewBox="0 0 64 64"
+            className="h-full w-full"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <rect x="28" y="3" width="8" height="8" rx="2" fill="#facc15" />
+            <ellipse cx="32" cy="14" rx="9" ry="3.5" fill="#fef3c7" opacity="0.75" />
+            <circle cx="32" cy="37" r="21" fill={color} />
+            <circle cx="24" cy="29" r="6" fill="#ffffff" opacity="0.4" />
+            <circle cx="40" cy="46" r="3" fill="#000000" opacity="0.08" />
+        </svg>
+    );
+}
+
+function SnowflakeIcon() {
+    return (
+        <svg
+            viewBox="0 0 64 64"
+            className="h-full w-full"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="#e0f2fe"
+            strokeWidth="4"
+            strokeLinecap="round"
+        >
+            <g transform="translate(32 32)">
+                <path d="M0-26V26M-22.5-13L22.5 13M-22.5 13L22.5-13" />
+                <path d="M0-26l-5 7M0-26l5 7M0 26l-5-7M0 26l5-7" />
+                <path d="M-22.5-13l8-1M-22.5-13l-1-8M22.5 13l-8 1M22.5 13l1 8" />
+                <path d="M-22.5 13l8 1M-22.5 13l-1 8M22.5-13l-8-1M22.5-13l1-8" />
+            </g>
+        </svg>
+    );
+}
+
+function StarIcon() {
+    return (
+        <svg
+            viewBox="0 0 64 64"
+            className="h-full w-full"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <polygon
+                points="32,3 39,24 61,24 43,37 50,59 32,45 14,59 21,37 3,24 25,24"
+                fill="#facc15"
+                stroke="#f59e0b"
+                strokeWidth="2"
+                strokeLinejoin="round"
+            />
+            <circle cx="32" cy="31" r="4" fill="#fffbeb" opacity="0.85" />
+        </svg>
+    );
+}
+
+function ParticleIcon({ particle }: { particle: Particle }) {
+    switch (particle.kind) {
+        case "candy":
+            return <CandyCaneIcon />;
+        case "ornament":
+            return <OrnamentIcon color={particle.color} />;
+        case "snowflake":
+            return <SnowflakeIcon />;
+        case "star":
+            return <StarIcon />;
+        case "gift":
+        default:
+            return <GiftIcon palette={particle.palette} />;
+    }
+}
+
 type FloatingGiftsProps = {
-    /** Cantidad de regalos. Pocos por defecto para no gastar recursos. */
+    /** Cantidad de elementos. Pocos por defecto para no gastar recursos. */
     count?: number;
     className?: string;
 };
 
 export default function FloatingGifts({
-    count = 12,
+    count = 16,
     className = "",
 }: FloatingGiftsProps) {
+    const { isChristmasEnabled } = useChristmas();
     const particles = useMemo(() => buildParticles(count), [count]);
+
+    if (!isChristmasEnabled) return null;
 
     return (
         <div
@@ -177,7 +295,7 @@ export default function FloatingGifts({
                         style={style}
                         className="floating-gift absolute -bottom-16 block"
                     >
-                        <GiftIcon palette={particle.palette} />
+                        <ParticleIcon particle={particle} />
                     </span>
                 );
             })}

@@ -10,12 +10,15 @@ import ThemeToggle from "@/components/ThemeToggle";
 // import { useRouter } from "next/navigation";
 // import { formatDate } from "@/lib/functions";
 import { useSidebar } from "@/components/context/SidebarContext";
+import { useChristmas } from "@/components/context/ChristmasContext";
 import HeaderAnnouncement from "./HeaderAnnouncement";
+import SantaHat from "./SantaHat";
 
 function Navbar() {
     const { data: session, update } = useSession();
     const u = session?.user as IUser;
     const { isSidebarOpen, toggleSidebar } = useSidebar();
+    const { isChristmasEnabled } = useChristmas();
     const menuRef = useRef<HTMLDivElement>(null);
     const [menuOpen, setMenuOpen] = useState(false);
 
@@ -111,8 +114,13 @@ function Navbar() {
 
                             <a
                                 href="/dashboard"
-                                className="ml-2 md:mr-24 hidden sm:flex shrink-0 items-center transition-opacity hover:opacity-80 dark:rounded-xl dark:bg-white/10 dark:px-2.5 dark:py-1.5"
+                                className="relative ml-2 md:mr-24 hidden sm:flex shrink-0 items-center transition-opacity hover:opacity-80 dark:rounded-xl dark:bg-white/10 dark:px-2.5 dark:py-1.5"
                             >
+                                {isChristmasEnabled && (
+                                    <span className="santa-hat pointer-events-none absolute -right-3 -top-4 z-10 w-11">
+                                        <SantaHat className="h-auto w-full rotate-12 drop-shadow-sm" />
+                                    </span>
+                                )}
                                 <img
                                     src="/images/tufact-logo.png"
                                     width={1200}

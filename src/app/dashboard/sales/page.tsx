@@ -7,6 +7,7 @@ import WhatsAppModal from "./WhatsAppModal";
 import { Modal } from "flowbite";
 import { useAuth } from "@/components/providers/AuthProvider";
 import FloatingGifts from "@/components/FloatingGifts";
+import ChristmasGarland from "@/components/ChristmasGarland";
 import { useSearchParams } from "next/navigation";
 const limaDate = new Date(
     new Date().toLocaleString("en-US", { timeZone: "America/Lima" })
@@ -247,6 +248,7 @@ function SalePage() {
                 {/* Decoración: no captura eventos (pointer-events-none) y usa
                     animaciones CSS sobre transform/opacity, muy económicas. */}
                 <FloatingGifts />
+                <ChristmasGarland className="-mt-1 mb-2" />
                 <div className="grid grid-cols-12 gap-4">
                     <div className="col-span-12">
                         <SaleFilter

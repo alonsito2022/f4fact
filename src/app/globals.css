@@ -324,3 +324,34 @@ input[type="number"] {
         animation: none;
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* Gorrito navideño del logo                                           */
+/* ------------------------------------------------------------------ */
+.santa-hat {
+    animation: santaHatBob 4.5s ease-in-out infinite;
+    transform-origin: 60% 95%;
+}
+
+@keyframes santaHatBob {
+    0%,
+    100% {
+        transform: rotate(0deg) translateY(0);
+    }
+    50% {
+        transform: rotate(-3deg) translateY(-2px);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Guirnalda navideña superior                                         */
+/* ------------------------------------------------------------------ */
+.christmas-garland svg {
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .santa-hat {
+        animation: none;
+    }
+}

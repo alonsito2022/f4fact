@@ -11,6 +11,7 @@ import { useSidebar } from "@/components/context/SidebarContext";
 import InvoiceTypeModal from "@/app/dashboard/sales/new/InvoiceTypeModal";
 import { useInvoiceTypeModal } from "@/components/context/InvoiceTypeModalContext";
 import { useAuth } from "./providers/AuthProvider";
+import { useChristmas } from "./context/ChristmasContext";
 import SireModal from "./SireModal";
 
 function Sidebar() {
@@ -19,6 +20,9 @@ function Sidebar() {
   // const { data: session } = useSession();
   // const u = session?.user as IUser;
   const { isSidebarOpen, toggleSidebar } = useSidebar();
+  const { isChristmasEnabled, toggleChristmas } = useChristmas();
+  const isChristmasAdmin =
+    auth?.user?.email?.trim().toLowerCase() === "soluciones@4soluciones.net";
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [modalSire, setModalSire] = useState<Modal | null>(null);
 
@@ -1024,6 +1028,35 @@ function Sidebar() {
                             </li> */}
             </ul>
           </div>
+
+          {isChristmasAdmin && (
+            <div className="px-4 pb-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
+                <span className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                  <span aria-hidden="true">🎄</span>
+                  Decoración navideña
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isChristmasEnabled}
+                  aria-label="Activar o desactivar la decoración navideña"
+                  onClick={toggleChristmas}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+                    isChristmasEnabled
+                      ? "bg-emerald-500"
+                      : "bg-gray-300 dark:bg-gray-600"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      isChristmasEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Footer */}
           <div className="p-4 border-t border-gray-300 dark:border-gray-700">
