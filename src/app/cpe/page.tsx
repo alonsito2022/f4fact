@@ -255,9 +255,9 @@ function Cpe() {
                         <div className="flex items-center gap-4">
                             <Link
                                 href="/cpe"
-                                className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white"
+                                className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-gray-700"
                             >
-                                <Search /> Buscar cpe
+                                <Search /> Buscar Comprobante
                             </Link>
                             <Link
                                 href="/login"

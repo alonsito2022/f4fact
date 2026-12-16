@@ -94,6 +94,29 @@ function decodeJwt(jwtToken: string): { exp: number; origIat?: number } {
 
 const REFRESH_BUFFER_SECONDS = 5 * 60;
 
+async function verifyRecaptcha(token?: string) {
+  const secret = process.env.RECAPTCHA_SECRET_KEY;
+  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+  // Si no está configurado, no bloquea el login (útil en desarrollo).
+  if (!secret || !siteKey) return;
+
+  if (!token) {
+    throw new Error("Verificación reCAPTCHA requerida.");
+  }
+
+  const response = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `secret=${encodeURIComponent(secret)}&response=${encodeURIComponent(token)}`,
+  });
+
+  const data = (await response.json()) as { success?: boolean };
+  if (!data.success) {
+    throw new Error("La verificación reCAPTCHA falló. Intenta nuevamente.");
+  }
+}
+
 async function refreshAccessToken(token: JWT): Promise<JWT> {
   try {
     const client = createApolloClient();
@@ -132,6 +155,7 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        recaptchaToken: { label: "Recaptcha", type: "text" },
       },
       async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
@@ -139,6 +163,7 @@ export const authOptions: NextAuthOptions = {
         }
         const client = createApolloClient();
         try {
+          await verifyRecaptcha(credentials.recaptchaToken);
           const values = {
             email: credentials.email,
             password: credentials.password,

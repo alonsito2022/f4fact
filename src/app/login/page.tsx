@@ -3,29 +3,90 @@ import { FormEvent, KeyboardEvent, useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import ArrowUp from "@/components/icons/ArrowUp";
 import Lock from "@/components/icons/Lock";
-import Image from "next/image";
 import Search from "@/components/icons/Search";
 import Link from "next/link";
+
+declare global {
+    interface Window {
+        onRecaptchaSuccess?: (token: string) => void;
+        onRecaptchaExpired?: () => void;
+        grecaptcha?: {
+            reset: () => void;
+            getResponse: () => string;
+        };
+    }
+}
 
 function LoginPage() {
     const [error, setError] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    const [recaptchaToken, setRecaptchaToken] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const router = useRouter();
     const { data: session, status } = useSession();
+    const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+    useEffect(() => {
+        if (!recaptchaSiteKey) return;
+
+        window.onRecaptchaSuccess = (token: string) => {
+            setRecaptchaToken(token);
+            setError((prev) =>
+                prev === "Por favor, completa la verificación reCAPTCHA."
+                    ? ""
+                    : prev
+            );
+        };
+        window.onRecaptchaExpired = () => {
+            setRecaptchaToken("");
+        };
+
+        const existingScript = document.querySelector(
+            'script[data-recaptcha="true"]'
+        ) as HTMLScriptElement | null;
+
+        if (!existingScript) {
+            const script = document.createElement("script");
+            script.src = "https://www.google.com/recaptcha/api.js";
+            script.async = true;
+            script.defer = true;
+            script.dataset.recaptcha = "true";
+            document.body.appendChild(script);
+        }
+
+        return () => {
+            window.onRecaptchaSuccess = undefined;
+            window.onRecaptchaExpired = undefined;
+        };
+    }, [recaptchaSiteKey]);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError(""); // Reset error state
+
+        if (recaptchaSiteKey && !recaptchaToken) {
+            setError("Por favor, completa la verificación reCAPTCHA.");
+            return;
+        }
+
+        setIsSubmitting(true);
         const formData = new FormData(e.currentTarget);
 
         const res = await signIn("credentials", {
             email: formData.get("email"),
             password: formData.get("password"),
+            recaptchaToken: recaptchaToken,
             redirect: false, // 👈 Evita la redirección automática
         });
-        if (res?.error) return setError(res.error as string);
+        if (res?.error) {
+            setIsSubmitting(false);
+            if (recaptchaSiteKey && window.grecaptcha) {
+                window.grecaptcha.reset();
+                setRecaptchaToken("");
+            }
+            return setError(res.error as string);
+        }
         if (res?.ok) {
             router.replace("/dashboard/sales");
             router.refresh(); // 👈 Recarga la página para actualizar la sesión
@@ -61,55 +122,53 @@ function LoginPage() {
                                 />
                             </a>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2 sm:gap-4">
                             <Link
                                 href="/cpe"
-                                className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white"
+                                className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
                             >
-                                <Search /> Buscar cpe
+                                <Search /> Buscar Comprobante
                             </Link>
                             <Link
                                 href="/login"
-                                className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white"
+                                className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-gray-700"
                             >
-                                <Search /> Ingresar
+                                Ingresar
                             </Link>
                         </div>
                     </div>
                 </div>
             </nav>
 
-            <div className="flex flex-col items-center justify-center px-6 pt-24 mx-auto  pt:mt-0 dark:bg-gray-900 bg-gradient-to-r  font-encodeSansCondensed">
-                {status === "loading" && <p>Cargando...</p>}
+            <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-slate-50 via-gray-50 to-gray-100 px-6 pt-24 pb-10 font-encodeSansCondensed dark:from-gray-950 dark:via-gray-900 dark:to-gray-900">
+                {status === "loading" && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Cargando...</p>
+                )}
                 {status === "unauthenticated" && (
                     <>
-                        {/* <a
-                            href="#"
-                            className="flex items-center justify-center mb-8 text-2xl font-semibold lg:mb-10 dark:text-white"
-                        >
-                            
-                            <ArrowUp />
-                            <span>fourSolution</span>
-                        </a> */}
-                        <div className="w-full max-w-sm p-6 space-y-3 sm:p-8 bg-white rounded-lg shadow dark:bg-gray-800 border border-gray-300">
-                            <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4 text-center">
+                        <div className="mb-6 text-center">
+                            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-blue-600 dark:text-blue-400">
+                                Facturación electrónica
+                            </p>
+                        </div>
+                        <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white/95 p-6 shadow-xl shadow-gray-200/60 backdrop-blur sm:p-8 dark:border-gray-700 dark:bg-gray-800/95 dark:shadow-none">
+                            <h2 className="mb-1 text-center text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
                                 Ingresar
                             </h2>
-                            <h4 className="text-gray-900 dark:text-white pt-0 mb-0 text-center font-thin text-2xl">
+                            <p className="text-center text-sm font-medium tracking-wide text-gray-500 dark:text-gray-400">
                                 VERSIÓN NUBE
-                            </h4>
-                            <h5 className="text-gray-900 dark:text-white pt-0 mb-0 text-center font-medium text-sm">
-                                También puedes seguir usando tu email para
-                                ingresar
-                            </h5>
+                            </p>
+                            <p className="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+                                Accede con tu correo y contraseña
+                            </p>
                             <form
-                                className="mt-8 space-y-4"
+                                className="mt-7 space-y-4"
                                 onSubmit={handleSubmit}
                             >
-                                <div className="">
+                                <div>
                                     <label
                                         htmlFor="email"
-                                        className="form-label"
+                                        className="form-label mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200"
                                     >
                                         Correo
                                     </label>
@@ -117,14 +176,16 @@ function LoginPage() {
                                         type="email"
                                         name="email"
                                         id="email"
-                                        className="form-control"
+                                        autoComplete="email"
+                                        placeholder="tu@correo.com"
+                                        className="form-control h-11 rounded-lg border-gray-300 bg-gray-50/70 transition-shadow focus:bg-white focus:ring-2 focus:ring-blue-100 dark:border-gray-600 dark:bg-gray-900/40"
                                         required
                                     />
                                 </div>
-                                <div className="">
+                                <div>
                                     <label
                                         htmlFor="password"
-                                        className="form-label"
+                                        className="form-label mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200"
                                     >
                                         Contraseña
                                     </label>
@@ -137,18 +198,20 @@ function LoginPage() {
                                             }
                                             name="password"
                                             id="password"
+                                            autoComplete="current-password"
                                             onKeyPress={handleKeyPress}
-                                            className="form-control pr-10"
+                                            className="form-control h-11 rounded-lg border-gray-300 bg-gray-50/70 pr-10 transition-shadow focus:bg-white focus:ring-2 focus:ring-blue-100 dark:border-gray-600 dark:bg-gray-900/40"
                                             required
                                         />
                                         <button
                                             type="button"
                                             onClick={togglePasswordVisibility}
-                                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                                            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                                         >
                                             {showPassword ? (
                                                 <svg
-                                                    className="w-5 h-5"
+                                                    className="h-5 w-5"
                                                     fill="none"
                                                     stroke="currentColor"
                                                     viewBox="0 0 24 24"
@@ -162,7 +225,7 @@ function LoginPage() {
                                                 </svg>
                                             ) : (
                                                 <svg
-                                                    className="w-5 h-5"
+                                                    className="h-5 w-5"
                                                     fill="none"
                                                     stroke="currentColor"
                                                     viewBox="0 0 24 24"
@@ -185,34 +248,53 @@ function LoginPage() {
                                     </div>
                                 </div>
 
-                                <div className="grid ">
-                                    <button
-                                        type="submit"
-                                        className="btn-default m-0"
-                                    >
-                                        Iniciar sesión
-                                    </button>
-                                </div>
-                                <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                    Te olvidaste tu contraseña?{" "}
-                                    <a className="text-blue-700 hover:underline dark:text-blue-500">
-                                        Contacta con un administrador
-                                    </a>
-                                </div>
+                                {recaptchaSiteKey ? (
+                                    <div className="flex justify-center pt-1">
+                                        <div
+                                            className="g-recaptcha"
+                                            data-sitekey={recaptchaSiteKey}
+                                            data-callback="onRecaptchaSuccess"
+                                            data-expired-callback="onRecaptchaExpired"
+                                        />
+                                    </div>
+                                ) : (
+                                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                                        reCAPTCHA no configurado. Define NEXT_PUBLIC_RECAPTCHA_SITE_KEY.
+                                    </p>
+                                )}
+
                                 {error && (
-                                    <p className="text-sm font-light text-red-500 dark:text-red-400">
+                                    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
                                         {error}
                                     </p>
                                 )}
-                                <div className="w-full max-w-sm p-6 space-y-3 sm:p-8  text-center">
-                                    <span className=" inline-flex items-center gap-2 bg-green-100 text-emerald-500 text-2xl font-extralight me-2 px-4 py-2.5 rounded dark:bg-gray-700 dark:text-green-400 border border-green-400">
-                                        <Lock />
-                                        Seguro
+
+                                <div className="grid pt-1">
+                                    <button
+                                        type="submit"
+                                        disabled={isSubmitting}
+                                        className="btn-default m-0 h-11 rounded-lg text-sm font-semibold shadow-sm transition-all hover:shadow disabled:cursor-not-allowed disabled:opacity-70"
+                                    >
+                                        {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
+                                    </button>
+                                </div>
+                                <div className="text-center text-sm text-gray-500 dark:text-gray-400">
+                                    ¿Olvidaste tu contraseña?{" "}
+                                    <span className="font-medium text-blue-700 dark:text-blue-400">
+                                        Contacta con un administrador
                                     </span>
-                                    <div className="text-emerald-500 dark:text-green-400 dark:font-extralight text-sm">
-                                        Protegido con un Certificado Digital SSL
-                                        (https://), tus datos están
-                                        completamente seguros.
+                                </div>
+                                <div className="border-t border-gray-100 pt-4 dark:border-gray-700">
+                                    <div className="flex items-start gap-3 rounded-lg bg-emerald-50/70 px-3 py-3 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400">
+                                        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
+                                            <Lock />
+                                        </span>
+                                        <div>
+                                            <p className="text-sm font-semibold leading-tight">Conexión segura</p>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-emerald-700/90 dark:text-emerald-400/90">
+                                                Protegido con certificado SSL (HTTPS). Tus datos viajan cifrados.
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </form>
